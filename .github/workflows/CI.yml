@@ -132,7 +132,10 @@ jobs:
       - name: Install pinned oracles
         run: |
           pip install avro==1.12.2 fastavro==1.12.2 cramjam==2.11.0
-          curl -sSfL -o avro-tools.jar https://repo1.maven.org/maven2/org/apache/avro/avro-tools/1.12.2/avro-tools-1.12.2.jar
+          # Maven Central can rate-limit shared runners. Verify the same artifact from either source.
+          jar=org/apache/avro/avro-tools/1.12.2/avro-tools-1.12.2.jar
+          curl -fsSL --connect-timeout 15 --max-time 120 -o avro-tools.jar "https://repo.maven.apache.org/maven2/$jar" ||
+            curl -fsSL --connect-timeout 15 --max-time 120 --retry 2 -o avro-tools.jar "https://maven-central.storage-download.googleapis.com/maven2/$jar"
           echo "6220e8bc089aaf917cdad4cd358bd651fc0394c0e5ddb8b36da402012c294a68  avro-tools.jar" | sha256sum -c -
           echo "AVRO_TOOLS_JAR=$PWD/avro-tools.jar" >> "$GITHUB_ENV"
       - uses: julia-actions/julia-buildpkg@v1
