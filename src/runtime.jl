@@ -26,6 +26,20 @@ end
     return runtimecall(f, io, args...)
 end
 
+# A bounded stream can accept only a prefix without throwing. Check the count for both single
+# framing bytes and bulk payloads before reporting a successful write.
+function sinkwrite(@nospecialize(io::IO), x)
+    streamcall(writechecked, io, x)
+    return nothing
+end
+
+function writechecked(io::IO, x::Union{UInt8,AbstractVector{UInt8}})
+    expected = x isa UInt8 ? 1 : length(x)
+    written = Base.write(io, x)
+    written == expected || throw(Base.IOError("Avro output accepted $written of $expected bytes", 0))
+    return nothing
+end
+
 # Never true and not foldable. `juliac --trim` compiles a task body or finalizer only through a static call to it.
 const TRIM_CALL_EDGE = Ref(false)
 

@@ -77,7 +77,7 @@ function JSON.json(s::Schema)
 end
 
 function JSON.json(io::IO, s::Schema)
-    return (Base.write(io, json(s)); nothing)
+    return sinkwrite(io, codeunits(json(s)))
 end
 
 include("precompile.jl")

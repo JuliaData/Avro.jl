@@ -240,7 +240,8 @@ vector (caller-owned), an `IOBuffer` (its written bytes) or a streaming `IO`. `e
 `(count, bytes)` with the owned decompressed block; `eachdatum(r)` yields the schema's generic values;
 `close(r)` is idempotent (the do-block form closes on exit; a finalizer closes a path-owned source as a
 fallback). `legacy=:avrojl1` tolerates the Avro.jl ≤ 1.1.2 container defects (padded null-codec blocks, the
-`zstd` codec name, unnamed fixed schemas) and reads its little-endian decimals.
+`zstd` codec name, unnamed fixed schemas). Only unnamed fixed-16 decimals use the 1.x little-endian
+encoding. Named fixed and bytes decimals retain Avro's standard big-endian encoding.
 """
 mutable struct Reader
     source::Union{Nothing,BlockSource}
@@ -534,11 +535,6 @@ function writevarint(@nospecialize(io::IO), n::Integer)
     return nothing
 end
 
-function sinkwrite(@nospecialize(io::IO), x)
-    streamcall(Base.write, io, x)
-    return nothing
-end
-
 """
     varintlength(n) -> Int
 
@@ -573,6 +569,7 @@ the file is the same at every `ntasks`. The first failure poisons the writer, in
 from `push!`. A failed compression raises from the `push!`, `flush` or `close` that writes its block.
 `WriterClosedError` carries the original cause. With `atomic=true`, the temp file is removed and the
 destination is untouched; `atomic=false` and caller-owned streams can retain partial output.
+A stream that accepts fewer bytes than requested raises `Base.IOError` and poisons the writer.
 `close(w; abort=true)` waits for the compression tasks, then discards the buffered block and every block not
 yet written. The do-block form closes on success and aborts on error; a finalizer aborts an unclosed writer
 without closing caller-owned I/O.
@@ -1273,9 +1270,11 @@ function pushcolumns!(w::Writer, cols)
     names = Tables.columnnames(cols)
     (isempty(names) || !coversfields(s, names)) && return false
     cols isa NamedTuple && return pushcolumntable!(w, cols)
+    # Wide sources can store names in a vector precisely because a tuple would be too large.
+    length(names) > TYPED_ROW_COLUMNS && return pushcolumncells!(w, cols, names)
     symbols = Tuple(Symbol(n) for n in names)
     # Cells take the first column of a repeated name, as rows do.
-    (length(names) > TYPED_ROW_COLUMNS || !allunique(symbols)) && return pushcolumncells!(w, cols, names)
+    allunique(symbols) || return pushcolumncells!(w, cols, names)
     return pushcolumntable!(w, NamedTuple{symbols}(Tuple(Tables.getcolumn(cols, n) for n in names)))
 end
 

@@ -142,12 +142,11 @@ function arrowvalue(s::Avro.UnionSchema, x)
 end
 
 # Whether a decoded value can come from union branch `b`. Records, enums and fixed values match by schema name and
-# decimals by scale, as Avro's encoder matches them; other values match by type.
+# decimals by scale and precision, as Avro's encoder matches them; other values match by type.
 function holds(b::Avro.Schema, x)
     x isa Union{Avro.Record,Avro.EnumValue,Avro.Fixed} && return b isa typeof(Avro.schema(x)) && b.name == Avro.schema(x).name
     x isa Avro.juliatype(b) || return false
-    x isa Avro.Decimal && return DataDecimals.scale(x) == b.logical.scale
-    x isa Avro.WideDecimal && return x.scale == b.logical.scale
+    x isa Union{Avro.Decimal,Avro.WideDecimal} && return Avro.fitsdecimal(b.logical, x)
     return true
 end
 

@@ -119,5 +119,6 @@
         io = IOBuffer()
         JSON.json(io, s)
         @test String(take!(io)) == Avro.json(s)
+        @test_throws Base.IOError JSON.json(IOBuffer(maxsize=3), s)
     end
 end

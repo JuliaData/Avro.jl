@@ -128,7 +128,7 @@ function reserror(wp, rp, parts...)
 end
 
 function readerplan(ctx::ResolveContext, s::Schema)
-    return readplan(s, ctx.readermemo, ctx.little ? :little : :standard)
+    return readplan(s, ctx.readermemo, :standard)
 end
 
 function writerplan(ctx::ResolveContext, s::Schema)
@@ -155,7 +155,11 @@ function resolvenode(ctx::ResolveContext, w::Schema, r::Schema, wp, rp, javasoft
     key = (nodeid(w), nodeid(r), javasoft)
     cached = get(ctx.memo, key, nothing)
     cached === nothing || return cached
-    schemaequal(w, r) && return memostore!(ctx, key, readerplan(ctx, r))
+    if schemaequal(w, r)
+        # Equal schemas can differ in how a fixed decimal was stored. Only the file header tells us
+        # whether Avro.jl 1.x omitted its name, including inside a nested record.
+        return memostore!(ctx, key, ctx.little ? writerplan(ctx, w) : readerplan(ctx, r))
+    end
     return memostore!(ctx, key, resolvekinds(ctx, w, r, wp, rp, javasoft))
 end
 
@@ -189,6 +193,7 @@ function resolvekinds(ctx::ResolveContext, w::Schema, r::Schema, wp, rp, javasof
             reserror(wp, rp, "writer ", schemalabel(w), " does not match reader ", schemalabel(r), " by name or alias")
         w.size == r.size || reserror(wp, rp, "fixed sizes differ (", w.size, " vs ", r.size, ")")
         checkdecimal(w, r, wp, rp)
+        ctx.little && w.legacydecimal && r.logical isa DecimalLogical && return writerplan(ctx, w)
         return readerplan(ctx, r)
     end
     if r isa ArraySchema

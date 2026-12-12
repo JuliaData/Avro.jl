@@ -4,7 +4,8 @@
     Avro.readtable(source; kw...)
 
 Deprecated 1.x entry point: reads an object container file as a column table with `legacy=:avrojl1`
-(tolerating the 1.x writer's defects). Use [`Avro.Table`](@ref) — with `legacy=:avrojl1` only for
+(tolerating the 1.x writer's defects). Named fixed and bytes decimals keep standard byte order.
+Use [`Avro.Table`](@ref) — with `legacy=:avrojl1` only for
 files written by Avro.jl ≤ 1.1.2.
 """
 function readtable(source; kw...)
@@ -26,14 +27,14 @@ function writetable(dst, table; compress::Union{Nothing,Symbol}=nothing, kw...)
 end
 
 """
-    Avro.write(x; schema=nothing)
+    Avro.write(x; schema=nothing, limits=Limits())
 
 Deprecated 1.x datum writer. Use [`Avro.encode`](@ref), or [`Avro.encode!`](@ref) for an `IO`.
 """
 function write(x; schema=nothing, limits::Limits=Limits())
     Base.depwarn("`Avro.write(x; schema=...)` is deprecated; use `Avro.encode(schema, x)`.", :write)
-    schema === nothing && return encode(x)
-    return encode(deprecatedschema(schema), x)
+    schema === nothing && return encode(x; limits=limits)
+    return encode(deprecatedschema(schema), x; limits=limits)
 end
 
 """

@@ -124,6 +124,14 @@ end
         # branches that Arrow stores alike share one Arrow type
         @test [r.s for r in a.r] == ["x", "B"] && !(fieldtype(eltype(a.r), :s) isa Union)
         @test [r.y for r in a.r] == [UInt8[1, 2, 3], UInt8[9, 9]] && !(fieldtype(eltype(a.r), :y) isa Union)
+        prices = P("""{"type":"record","name":"O","fields":[{"name":"r","type":{"type":"record","name":"R","fields":[
+            {"name":"price","type":[{"type":"fixed","name":"Small","size":2,"logicalType":"decimal","precision":4,"scale":2},
+                                    {"type":"fixed","name":"Large","size":8,"logicalType":"decimal","precision":18,"scale":2}]}]}}]}""")
+        amounts = [(r=(price=Avro.Decimal(i, 2),),) for i in (99, -12345)]
+        t = Avro.Table(Avro.tobuffer(amounts; schema=prices))
+        a = arrowtable(t)
+        @test a.r[1].price === DataDecimals.Decimal{4,2,Int128}("0.99")
+        @test a.r[2].price === DataDecimals.Decimal{18,2,Int128}("-123.45")
     end
 
     @testset "a missing parent leaves each field kind typed" begin
@@ -211,6 +219,20 @@ end
         # an Arrow stream is a source of partitions, not a table
         stream = arrowbytes(Tables.partitioner([(a=[1, 2],), (a=[3],)]))
         @test Avro.Table(Avro.tobuffer(Arrow.Stream(stream))).a == [1, 2, 3]
+    end
+
+    @testset "Arrow → DataFrame → compressed Avro with nullable strings and dates" begin
+        n = 32_000
+        source = (id=Int32.(1:n),
+                  day=Union{Missing,Date}[isodd(i) ? missing : Date(2026, 1, 1) + Day(i) for i in 1:n],
+                  label=Union{Missing,String}[i % 3 == 0 ? missing : "row $i " * "αβγ"^12 for i in 1:n])
+        df = DataFrames.DataFrame(arrowtable(source))
+        buf = IOBuffer()
+        @test_deprecated Avro.writetable(buf, df; compress=:zstd)
+        t = Avro.Table(take!(buf))
+        @test t.id == source.id
+        @test isequal(t.day, source.day)
+        @test isequal(t.label, source.label)
     end
 
     @testset "CSV → Avro → Arrow → DataFrame" begin

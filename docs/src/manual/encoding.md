@@ -51,7 +51,8 @@ any others the value has. Integers must fit exactly: `16777217` does not fit a `
 
 Union values carry no wrapper: `["int", "string"]` data decodes to an `Int32` or a `String`, and
 encoding picks the branch from the value (by exact Julia type, then by the first branch that accepts
-it; records, enums and fixed values carry their schema and match by name). Pass
+it; records, enums and fixed values carry their schema and match by name). A decimal needs a matching
+scale and enough precision to hold its unscaled value. Pass
 [`Avro.UnionValue`](@ref)`(index, value)` to force a branch when two branches would accept the same
 value. An `Avro.EnumValue` behaves as its symbol's string and an `Avro.Fixed` as its bytes, so
 `x == "HEARTS"` and `x == UInt8[1, 2]` work. `Avro.EnumValue` positions are 1-based and `Avro.ordinal` returns

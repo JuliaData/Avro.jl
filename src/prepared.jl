@@ -113,7 +113,8 @@ creating a result vector per call; `writer(e::Avro.Encoder, x)` appends to a cal
 form takes datums of exactly type `T` (`T = Any` is the untyped form). Either form compiles its encoding
 once per datum type, and encodes NamedTuples, structs, vectors and dictionaries of the types Avro encodes
 directly through their types; other values encode by their run-time types. Reused buffers may still grow
-when a larger value is written.
+when a larger value is written. A short stream write raises `Base.IOError` and can leave a partial
+datum in the stream. The prepared writer can be reused with a new stream.
 """
 mutable struct DatumWriter{T}
     const schema::Schema
@@ -152,7 +153,7 @@ function (w::DatumWriter)(io::IO, x)
     e = w.encoder
     try
         writeprepared!(w, e, x)
-        streamcall(Base.write, io, view(e.buf, 1:e.pos))
+        sinkwrite(io, view(e.buf, 1:e.pos))
     finally
         reset!(e)
     end
@@ -196,12 +197,13 @@ end
     Avro.encode!(e::Avro.Encoder, schema, x)
 
 One-shot encoding that appends one datum to the caller's stream or encoder; a failed append leaves the
-encoder's bytes as they were. Use `DatumWriter` for repeated work.
+encoder's bytes as they were. A short stream write raises `Base.IOError` and can leave a partial
+datum in the stream. Use `DatumWriter` for repeated work.
 """
 function encode!(io::IO, @nospecialize(schema::Schema), x; limits::Limits=Limits())
     e = Encoder(limits)
     encodeonce!(e, schema, x)
-    streamcall(Base.write, io, view(e.buf, 1:e.pos))
+    sinkwrite(io, view(e.buf, 1:e.pos))
     return nothing
 end
 

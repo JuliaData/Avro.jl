@@ -750,8 +750,13 @@ function accepts(::LocalTimestampPlan{P}, x) where {P}
     return x isa LocalTimestamp || x isa DateTime
 end
 
+function fitsdecimal(p::Union{DecimalPlan,DecimalLogical}, x::Union{Decimal,WideDecimal})
+    return x.scale == p.scale && ndigits(x.unscaled) <= p.precision
+end
+
 function accepts(p::DecimalPlan, x)
-    return (x isa DataDecimals.AbstractDecimal ? DataDecimals.scale(x) == p.scale : x isa WideDecimal && x.scale == p.scale)
+    x isa Union{Decimal,WideDecimal} && return fitsdecimal(p, x)
+    return x isa DataDecimals.AbstractDecimal && fitsdecimal(p, decimalinput(x))
 end
 
 function accepts(::UUIDStringPlan, x)

@@ -916,6 +916,21 @@ end
     @testset "writer failure injection, poisoning, atomic paths" begin
         rows = [(x=Int64(i),) for i in 1:10]
         s = Avro.schema(typeof(rows[1]))
+        # A bounded IOBuffer returns a short count without throwing, even for a single framing byte.
+        @test_throws Base.IOError Avro.Writer(IOBuffer(maxsize=3), s)
+        header = IOBuffer()
+        close(Avro.Writer(header, s))
+        n = position(header)
+        for available in (0, 3, 19)  # short count, payload, or final sync marker
+            bounded = IOBuffer(maxsize=n + available)
+            w = Avro.Writer(bounded, s)
+            push!(w, (x=Int64(64),))
+            @test_throws Base.IOError flush(w)
+            @test_throws Avro.WriterClosedError push!(w, rows[1])
+            close(w)
+            @test isopen(bounded) && position(bounded) == n + available
+        end
+        @test_throws Base.IOError Avro.write(IOBuffer(maxsize=n + 1), rows; schema=s)
         # a sink that fails after N bytes
         io = FailIO(200)
         w = Avro.Writer(io, s)

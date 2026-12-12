@@ -83,6 +83,7 @@ mutable struct FixedSchema <: Schema
     const logical::Union{Nothing,LogicalType}
     const props::Props
     const meta::NodeMeta
+    const legacydecimal::Bool          # the header declared an unnamed fixed-16 decimal (Avro.jl 1.x)
 end
 
 mutable struct EnumSchema <: Schema
@@ -588,7 +589,8 @@ function register!(ctx::ParseContext, s::NamedSchema)
 end
 
 function parsefixed(ctx::ParseContext, obj::Props, enclosing::String)
-    full, aliases, raw = if ctx.legacyfixednames && !haskey(obj, "name")
+    unnamed = ctx.legacyfixednames && !haskey(obj, "name")
+    full, aliases, raw = if unnamed
         # Avro.jl ≤ 1.1.2 wrote nameless fixed schemas (they carry no references, so a synthetic name is unambiguous)
         ctx.legacyfixedcount += 1
         (FullName(string("_avrojl1_fixed_", ctx.legacyfixedcount), ""), String[], String[])
@@ -600,7 +602,9 @@ function parsefixed(ctx::ParseContext, obj::Props, enclosing::String)
     sz isa Int64 && sz >= 0 || schemaerror(ctx, "fixed \"size\" must be a non-negative JSON integer", "size")
     size = Int(sz::Int64)
     p = collectprops(obj, SCHEMA_GRAMMAR[:fixed])
-    return register!(ctx, FixedSchema(full, aliases, raw, size, evaluatelogical(:fixed, size, p), p, newmeta!(ctx)))
+    l = evaluatelogical(:fixed, size, p)
+    legacydecimal = unnamed && size == 16 && l isa DecimalLogical
+    return register!(ctx, FixedSchema(full, aliases, raw, size, l, p, newmeta!(ctx), legacydecimal))
 end
 
 function parseenum(ctx::ParseContext, obj::Props, enclosing::String)
@@ -1307,7 +1311,7 @@ function FixedSchema(name::AbstractString, size::Integer; namespace::AbstractStr
     size >= 0 || throw(ArgumentError("fixed size must be ≥ 0"))
     full, norm, raw = publicnamed(name, namespace, aliases)
     p = makeprops(props, SCHEMA_GRAMMAR[:fixed], logical)
-    return finalizepublic!(FixedSchema(full, norm, raw, Int(size), evaluatelogical(:fixed, Int(size), p), p, NodeMeta()))
+    return finalizepublic!(FixedSchema(full, norm, raw, Int(size), evaluatelogical(:fixed, Int(size), p), p, NodeMeta(), false))
 end
 
 """
@@ -1431,7 +1435,7 @@ function deepcopyschema(@nospecialize(s::Schema), memo::IdDict{Schema,Schema})
         end
         return UnionSchema(branches, meta)
     end
-    s isa FixedSchema && return (memo[s] = FixedSchema(s.name, s.aliases, s.rawaliases, s.size, s.logical, s.props, meta))
+    s isa FixedSchema && return (memo[s] = FixedSchema(s.name, s.aliases, s.rawaliases, s.size, s.logical, s.props, meta, s.legacydecimal))
     s isa EnumSchema && return (memo[s] = EnumSchema(s.name, s.aliases, s.rawaliases, s.doc, s.symbols, s.default, s.symbolindex, s.props, meta))
     r = s::RecordSchema
     rec = RecordSchema(r.name, r.aliases, r.rawaliases, r.doc, r.iserror, r.props, meta)

@@ -26,4 +26,15 @@ using DataFrames: DataFrame
         @test Avro.writerschema(r) isa Avro.RecordSchema
         @test [f.name for f in Avro.writerschema(r).fields] == ["id", "name", "score", "day"]
     end
+
+    @testset "DataFrame with a stored Tables.Schema" begin
+        # Above 65,535 columns Tables.jl stores names and types in vectors.
+        n = 65_536
+        wide = DataFrame([[i] for i in 1:n], :auto)
+        @test Tables.schema(wide) isa Tables.Schema{nothing,nothing}
+        buf = IOBuffer()
+        @test_deprecated Avro.writetable(buf, wide)
+        projected = Avro.Table(take!(buf); select=(:x1, :x32768, :x65536))
+        @test projected.x1 == [1] && projected.x32768 == [n ÷ 2] && projected.x65536 == [n]
+    end
 end

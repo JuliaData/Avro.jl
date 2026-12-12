@@ -29,7 +29,7 @@ struct DecimalPlan <: Plan
     precision::Int
     scale::Int
     wide::Bool
-    little::Bool         # legacy=:avrojl1: Avro.jl ≤ 1.1.2 wrote decimals little-endian
+    little::Bool         # Avro.jl 1.x encoded its unnamed fixed-16 decimals little-endian
 end
 
 function DecimalPlan(fixedsize::Int, precision::Int, scale::Int, wide::Bool)
@@ -117,7 +117,7 @@ function buildreadplan(@nospecialize(s::Schema), memo::Vector{Union{Nothing,Plan
     elseif s isa BytesSchema
         mode === :framing && return BytesPlan()
         l = s.logical
-        l isa DecimalLogical && return DecimalPlan(0, l.precision, l.scale, l.precision > 38, mode === :little)
+        l isa DecimalLogical && return DecimalPlan(0, l.precision, l.scale, l.precision > 38)
         return BytesPlan()
     elseif s isa StringSchema
         mode === :framing && return StringPlan()
@@ -126,7 +126,7 @@ function buildreadplan(@nospecialize(s::Schema), memo::Vector{Union{Nothing,Plan
     elseif s isa FixedSchema
         mode === :framing && return FixedPlan(s)
         l = s.logical
-        l isa DecimalLogical && return DecimalPlan(s.size, l.precision, l.scale, l.precision > 38, mode === :little)
+        l isa DecimalLogical && return DecimalPlan(s.size, l.precision, l.scale, l.precision > 38, mode === :little && s.legacydecimal)
         l isa UUIDLogical && return UUIDFixedPlan()
         l isa DurationLogical && return DurationPlan()
         return FixedPlan(s)

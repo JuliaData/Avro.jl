@@ -851,6 +851,9 @@ end
 # The stored schema keeps file-derived names out of the type system, which Tables.jl reads as a table too
 # wide for `NamedTuple` rows. A caller asking for such rows (`Tables.rowtable`) opts into their types.
 function Tables.namedtupleiterator(x::Union{GenericTable,Tables.RowIterator{GenericTable},Rows})
+    # A zero-column NamedTuple of columns loses the row count. Iterating also works for streams
+    # where the count is unknown and only the remaining rows should be returned.
+    isempty(Tables.columnnames(x)) && return (NamedTuple() for _ in Tables.rows(x))
     return Tables.namedtupleiterator(Tables.columntable(x))
 end
 

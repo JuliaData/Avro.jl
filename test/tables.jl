@@ -366,8 +366,20 @@ Tables.getcolumn(t::TablesIntName, ::Int) = t.a
         seekstart(io)
         te = Avro.Table(io)
         @test length(te) == 5 && isempty(Tables.columnnames(te))
+        @test Tables.rowtable(te) == fill((;), 5)
         t00 = Avro.Table(buf(); select=())
         @test length(t00) == 250 && isempty(Tables.columnnames(t00))
+        @test Tables.rowtable(t00) == fill((;), 250)
+        @test collect(Tables.namedtupleiterator(t00)) == fill((;), 250)
+        mktemp() do _, stream
+            Avro.write(stream, rows; schema=s)
+            seekstart(stream)
+            Avro.Rows(stream; select=()) do emptyrows
+                @test iterate(emptyrows) !== nothing
+                @test Tables.rowtable(emptyrows) == fill((;), length(rows) - 1)
+                @test isempty(Tables.rowtable(emptyrows))
+            end
+        end
     end
 
     @testset "Rows length via the byte-source pre-scan" begin

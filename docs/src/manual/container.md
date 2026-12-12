@@ -60,8 +60,8 @@ A `Writer` enforces the reader's limits as it writes, so **everything a successf
 is accepted by `Reader`, `Rows` and `Table` under identical limits** (see
 [Limits and security](limits-and-security.md)). The first failure poisons the writer, including a
 rejected datum or limit failure from `push!`; further use throws `Avro.WriterClosedError` carrying the original cause.
-Closing a poisoned writer discards its buffered block. For `atomic=false` and caller-owned streams, no
-repair of partial output is promised.
+Closing a poisoned writer discards its buffered block. If a stream accepts only part of a write, the
+writer raises `Base.IOError`. For `atomic=false` and caller-owned streams, partial output can remain.
 
 ## Reading
 
@@ -97,8 +97,9 @@ Decompression stops as soon as a block's output passes `max_bytes`.
 block structure. It walks each datum without materialising values and diagnoses payload count
 mismatches and Avro.jl 1.x null-codec padding. It cannot infer decimal byte order.
 Files written by Avro.jl ≤ 1.1.2 have known defects (padded null-codec blocks, the `zstd` codec
-name, unnamed fixed schemas, native-endian fixed-16 decimals); read them with `legacy=:avrojl1`, which
-tolerates all four, and rewrite once:
+name, unnamed fixed schemas, native-endian fixed-16 decimals). Read them with `legacy=:avrojl1` and
+rewrite once. This mode uses little-endian byte order only for the unnamed fixed-16 decimals that
+Avro.jl 1.x wrote. Named fixed decimals and bytes decimals keep standard big-endian byte order.
 
 ```julia
 Avro.write("clean.avro", Avro.Rows("old.avro"; legacy=:avrojl1); codec=:zstandard)

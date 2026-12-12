@@ -393,6 +393,18 @@ end
         @test dec(wide, enc(wide, w)) == w && dec(wide, enc(wide, w)) isa Avro.WideDecimal
         @test dec(wide, enc(wide, Avro.WideDecimal(big(-1), 1))) == Avro.WideDecimal(big(-1), 1)
         @test_throws Avro.DataError dec(wide, enc("\"bytes\"", hex2bytes("01" * "00"^21)))     # 51 digits
+        # Equal scales do not make a narrow decimal branch usable for a larger value.
+        prices = P("""[{"type":"fixed","name":"Small","size":2,"logicalType":"decimal","precision":4,"scale":2},
+                       {"type":"fixed","name":"Large","size":8,"logicalType":"decimal","precision":18,"scale":2}]""")
+        for v in (Avro.Decimal(12345, 2), Avro.Decimal(-12345, 2), DataDecimals.Decimal64{2}("123.45"))
+            encoded = Avro.encode(prices, Avro.UnionValue(2, v))
+            @test Avro.encode(prices, v) == encoded
+            @test Avro.encode(prices, Avro.decode(prices, encoded)) == encoded
+            @test Avro.fromjson(prices, Avro.tojson(prices, v)) == v
+            @test_throws Avro.EncodeError Avro.encode(prices, Avro.UnionValue(1, v))
+        end
+        @test first(Avro.encode(prices, Avro.Decimal(9999, 2))) == 0x00
+        @test_throws Avro.EncodeError Avro.encode(prices, Avro.Decimal(10^18, 2))
         # uuid
         us = "{\"type\":\"string\",\"logicalType\":\"uuid\"}"
         id = UUID("123e4567-e89b-12d3-a456-426614174000")
@@ -462,6 +474,11 @@ end
         @test writer(9) == enc("\"long\"", 9)
         @test first7 == enc("\"long\"", 7)                    # each call returns its own vector
         io = IOBuffer(); writer(io, 8); @test take!(io) == enc("\"long\"", 8)
+        # The first byte of a two-byte long fits, so write reports a short count without throwing.
+        @test_throws Base.IOError Avro.encode!(IOBuffer(maxsize=1), s, 64)
+        @test_throws Base.IOError writer(IOBuffer(maxsize=1), 64)
+        @test writer(7) == first7
+        @test Avro.encode!(IOBuffer(maxsize=0), Avro.NullSchema(), missing) === nothing
         record = P("{\"type\":\"record\",\"name\":\"PreparedRecord\",\"fields\":[{\"name\":\"a\",\"type\":\"long\"}]}")
         typedwriter = Avro.DatumWriter(record, @NamedTuple{a::Int64})
         @test typedwriter((a=Int64(1),)) == UInt8[0x02]

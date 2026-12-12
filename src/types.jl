@@ -230,7 +230,7 @@ function namedfixed(ctx::DeriveContext, name::AbstractString, namespace::Abstrac
     existing = get(ctx.named, fullname(full), nothing)
     existing === nothing || return registerderived!(ctx, existing::NamedSchema, T)
     p = makeprops((;), SCHEMA_GRAMMAR[:fixed], logical)
-    return registerderived!(ctx, FixedSchema(full, String[], String[], size, logical, p, NodeMeta()), T)
+    return registerderived!(ctx, FixedSchema(full, String[], String[], size, logical, p, NodeMeta(), false), T)
 end
 
 function derivedname(::Type{T}, name, namespace) where {T}
