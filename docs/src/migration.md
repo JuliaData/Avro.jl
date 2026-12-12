@@ -1,6 +1,6 @@
 # Migration from 1.x
 
-Avro.jl 2.0 is a rewrite; this page maps 1.x usage to its 2.0 form. `Avro.readtable`,
+Avro.jl 2.0 requires Julia 1.10 or later and Tables.jl 1.14 or later. `Avro.readtable`,
 `Avro.writetable`, `Avro.read`, and `Avro.write(x)` keep working as deprecated shims until 3.0.
 
 ## Tables API
@@ -21,9 +21,19 @@ Avro.jl 2.0 is a rewrite; this page maps 1.x usage to its 2.0 form. `Avro.readta
 | `Avro.write(x)` / `Avro.write(io, x)` (datum) | `Avro.encode(x)` / `Avro.encode!(io, s, x)` |
 | `Avro.read(buf, T)` | `Avro.DatumReader(Avro.schema(T), T)(buf)` or `Avro.decode(s, buf)` |
 | `Avro.schematype(T)` | `Avro.schema(T)` |
+| `Avro.parseschema("schema.avsc")` | `open(Avro.parseschema, "schema.avsc")` |
 
+`Avro.parseschema` takes JSON text, a byte vector or an open stream. A string is always schema JSON.
 `Avro.write(dst, x)` writes a container file from a Tables.jl source or a collection of datums, such as a
 vector of structs.
+
+## Optional packages
+
+Avro.jl works without Arrow. To use both packages together, install Arrow.jl 3 and ArrowTypes 2.4
+or a compatible later version. Arrow.jl 2 drops the scale of decimals inside records, even with
+ArrowTypes 2.4. Keep projects that still need Arrow.jl 2 on Avro.jl 1.x.
+
+To enable bzip2 and xz compression, load `CodecBzip2` and `CodecXz`, respectively.
 
 ## Value model changes
 
@@ -64,6 +74,10 @@ and rewrite once to clean 2.0 output:
 ```julia
 Avro.write("clean.avro", Avro.Rows("old.avro"; legacy=:avrojl1); codec=:zstandard)
 ```
+
+In legacy mode, only unnamed fixed-16 decimals use little-endian byte order. Named fixed decimals
+and bytes decimals use standard big-endian byte order, including when `Avro.readtable` reads a
+file rewritten by 2.0.
 
 ## Shared values
 

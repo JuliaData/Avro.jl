@@ -14,6 +14,9 @@ The package implements the Avro *data format*; Avro RPC is out of scope.
 
 ## Installation
 
+Avro.jl 2 requires Julia 1.10 or later and Tables.jl 1.14 or later. For changes from 1.x,
+see the [migration guide](https://juliadata.github.io/Avro.jl/stable/migration/).
+
 ```julia
 using Pkg; Pkg.add("Avro")
 ```
@@ -85,8 +88,8 @@ Avro.write("clean.avro", Avro.Rows("old.avro"; legacy=:avrojl1); codec=:zstandar
 ```
 
 `Avro.inspect("old.avro")` reports header and framing issues, including the legacy `zstd` codec name,
-and diagnoses legacy null-codec padding; it does not infer decimal byte order. See the migration guide in the
-documentation for the 1.x → 2.0 API changes (`writetable`/`readtable` still work as deprecated shims).
+and diagnoses legacy null-codec padding. It does not infer decimal byte order. `writetable` and
+`readtable` still work as deprecated shims.
 
 ## Documentation
 

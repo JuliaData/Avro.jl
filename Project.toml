@@ -1,7 +1,7 @@
 name = "Avro"
 uuid = "65fc3dcb-49af-4f0c-a340-607eef534a14"
 authors = ["Jacob Quinn <quinn.jacobd@gmail.com> and contributors"]
-version = "2.0.0-DEV"
+version = "2.0.0"
 
 [deps]
 DataDecimals = "3e2245cb-6932-498d-a7cf-39d39de8bde3"
@@ -24,6 +24,7 @@ UUIDs = "cf7118a7-6976-5b1a-9a39-7adc72f591a4"
 libdeflate_jll = "46979653-d7f6-5232-b59e-dd310c4598de"
 
 [weakdeps]
+Arrow = "69666777-d1a9-59fb-9406-91d4454c9d45"
 ArrowTypes = "31f734f8-188a-4ce0-8406-c8a06bd891cd"
 CodecBzip2 = "523fee87-0ab8-5b00-afb7-3ecf72e48cfd"
 CodecXz = "ba30903b-d9e8-5048-a5ec-d1f5b0d4b47b"
@@ -36,6 +37,8 @@ AvroCodecXzExt = "CodecXz"
 AvroTimeZonesExt = "TimeZones"
 
 [compat]
+# Arrow 2 accepts ArrowTypes 2.4 but drops the scale of decimals inside records.
+Arrow = "3"
 ArrowTypes = "2.4"
 DataDecimals = "1"
 DataStrings = "1.1"

@@ -4,7 +4,7 @@ All notable changes to this project are documented in this file. The format foll
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.0.0] - Unreleased
+## [2.0.0] - 2026-12-12
 
 Avro.jl 2.0 is a ground-up rewrite of the Avro data-format implementation: reusable schema and
 encoding plans, a Tables.jl interface with projection and parallel decoding, strict validation,
@@ -74,6 +74,10 @@ logical type is preserved as an unknown annotation and is deferred.
 
 ### Changed (breaking)
 
+- Avro.jl now requires Julia 1.10 or later and Tables.jl 1.14 or later. Arrow integration targets
+  Arrow.jl 3 with ArrowTypes 2.4. See the [migration guide](docs/src/migration.md).
+- `Avro.parseschema` treats strings as schema JSON. To read a file, use
+  `open(Avro.parseschema, "schema.avsc")`.
 - Customisation moved from StructTypes to StructUtils; `JSON3`/`SentinelArrays` dependencies dropped. The deflate
   codec runs on libdeflate (`libdeflate_jll`) rather than CodecZlib, so files it writes differ byte for byte from
   zlib's at the same level.
@@ -100,6 +104,9 @@ logical type is preserved as an unknown annotation and is deferred.
 
 ### Fixed
 
+- A short write to a stream raises `Base.IOError` so callers can detect incomplete output.
+- The legacy table reader uses little-endian order only for unnamed fixed-16 decimals. Files
+  rewritten by 2.0 keep their standard decimal byte order when read through `Avro.readtable`.
 - 1.x data defects are readable with `legacy=:avrojl1`: padded null-codec blocks, the `zstd` codec
   name, native-endian fixed-16 decimals, unnamed fixed schemas. `Avro.inspect` reports header-visible
   and framing issues, walks datum structure, and diagnoses legacy null-codec padding; it does not

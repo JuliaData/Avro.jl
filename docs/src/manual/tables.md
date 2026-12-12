@@ -132,7 +132,7 @@ a `DateTime` target.
 
 ## [Arrow.jl](@id arrow-jl)
 
-Avro.jl works with Arrow.jl 3. `Arrow.write` takes an `Avro.Table` or an `Avro.Rows`, and `Avro.write` takes an
+Avro.jl works with Arrow.jl 3 and ArrowTypes 2.4. `Arrow.write` takes an `Avro.Table` or an `Avro.Rows`, and `Avro.write` takes an
 `Arrow.Table` or an `Arrow.Stream`:
 
 ```julia

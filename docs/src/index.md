@@ -9,6 +9,9 @@ The package implements the Avro *data format*; Avro RPC is out of scope.
 
 ## Installation
 
+Avro.jl 2 requires Julia 1.10 or later and Tables.jl 1.14 or later. See [Migration from 1.x](migration.md)
+for API changes and instructions for reading older files.
+
 ```julia
 using Pkg; Pkg.add("Avro")
 ```
