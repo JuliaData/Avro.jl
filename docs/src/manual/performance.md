@@ -34,11 +34,15 @@ name:
 * **Reading**: `Avro.Table(src, T)`, `Avro.Rows(src, T)`, `Avro.DatumReader(schema, T)`,
   `Avro.decode(schema, bytes, T)` and `Avro.SingleObjectReader(store, T)`, where `T` is a `NamedTuple` or a
   plain struct whose fields Avro decodes directly (see [Typed decoding](encoding.md#Typed-decoding)). A typed
-  table decodes its blocks on several tasks when the program runs threads.
+  table can decode blocks in parallel from memory-mapped files or byte vectors.
 * **Writing**: `Avro.write(dst, rows)` for vectors of `NamedTuple`s or structs and for `NamedTuple`s of
   vectors, `Avro.Writer`, `Avro.DatumWriter(schema, T)` and `Avro.encode(schema, x)`.
 * **Sources and codecs**: paths (memory-mapped or `mmap=false`), byte vectors, `IOBuffer`s and streams; the
   null, deflate, snappy and zstandard codecs, compressed on several tasks when the program runs threads.
+
+Julia 1.14's trim verifier cannot compile the error reporting in `Mmap.checked_bytesize`.
+When a trimmed image omits memory mapping, Avro streams file paths, including with the default
+`mmap=true`. To decode blocks in parallel in that case, pass a byte vector if the file fits in memory.
 
 Keyword arguments need concrete types, so pass a parsed schema with its type asserted:
 `schema=Avro.parseschema(json)::Avro.RecordSchema`.

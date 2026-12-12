@@ -155,10 +155,26 @@ function opensource(src::IO; mmap::Bool=true)
     return StreamSource(src, false)
 end
 
-function opensource(src::AbstractString; mmap::Bool=true)
-    mmap || return StreamSource(open(src, "r"), true)
+function mappedsource(src::AbstractString)
     map = open(io -> Mmap.mmap(io, Vector{UInt8}), src, "r")
     return BytesSource(map, 1, length(map), true)
+end
+
+function opensource(src::AbstractString; mmap::Bool=true)
+    if mmap
+        @static if VERSION < v"1.14.0-"
+            return mappedsource(src)
+        else
+            # Julia 1.14's trim verifier cannot resolve the error formatting in Mmap.checked_bytesize.
+            # Keep memory mapping in full Julia and stream the file when the image omits mappedsource.
+            try
+                return runtimecall(mappedsource, src)::BytesSource
+            catch err
+                notcompiled(err, mappedsource) || rethrow()
+            end
+        end
+    end
+    return StreamSource(open(src, "r"), true)
 end
 
 # ---- header -----------------------------------------------------------------------------------------
@@ -235,8 +251,9 @@ end
     Avro.Reader(src; limits=Limits(), legacy=nothing, allow_invalid_names=false, allow_invalid_defaults=false,
                 mmap=true)
 
-A block-level container reader over a file path (memory-mapped by default; `mmap=false` streams), a byte
-vector (caller-owned), an `IOBuffer` (its written bytes) or a streaming `IO`. `eachblock(r)` yields
+A block-level container reader over a file path, a caller-owned byte vector, the written bytes of an
+`IOBuffer` or a streaming `IO`. Paths are memory-mapped by default. Avro streams them with `mmap=false`
+or when a trimmed image omits memory mapping. `eachblock(r)` yields
 `(count, bytes)` with the owned decompressed block; `eachdatum(r)` yields the schema's generic values;
 `close(r)` is idempotent (the do-block form closes on exit; a finalizer closes a path-owned source as a
 fallback). `legacy=:avrojl1` tolerates the Avro.jl ≤ 1.1.2 container defects (padded null-codec blocks, the

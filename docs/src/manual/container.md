@@ -82,8 +82,9 @@ end
 ```
 
 Sources: a file path (memory-mapped by default; `mmap=false` streams — the safe option for files that
-may change concurrently), byte vectors, `IOBuffer`, or any `IO` (streamed). `Reader` and `Rows` hold
-path-owned handles until `close` (do-block forms close on exit); caller-owned `IO` is never closed.
+may change concurrently), byte vectors, `IOBuffer`, or any `IO` (streamed). A trimmed program that
+lacks memory mapping streams file paths. `Reader` and `Rows` hold path-owned handles until `close`.
+The do-block forms close on exit and leave caller-owned `IO` open.
 
 ## Codecs
 

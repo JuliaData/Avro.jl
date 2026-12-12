@@ -606,6 +606,8 @@ end
         close(buffered_reader)
         path = joinpath(mktempdir(), "t.avro")
         Avro.write(path, rows; codec=:deflate, block_bytes=64)
+        @test Avro.Reader(r -> r.source isa Avro.BytesSource && r.source.mapped, path)
+        @test Avro.Reader(r -> r.source isa Avro.StreamSource && r.source.owned, path; mmap=false)
         expected = collect(1:100)
         @test [v.x for v in readall(path)] == expected
         @test [v.x for v in readall(path; mmap=false)] == expected
